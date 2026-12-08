@@ -6,6 +6,7 @@ input:
   interval_minutes: 15
   drop_negative_deltas: true
   pools: false      # true: train one model per subdirectory of data
+  normalization: "per_file_energy"  # "global": no per-file scaling to 1000 kWh/a
 
 model:
   n_states: 10
