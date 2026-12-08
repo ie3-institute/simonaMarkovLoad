@@ -82,8 +82,10 @@ yet.
 uv run python -m src.main
 ```
 
-This loads the data, trains the model, writes it to `out/psdm_model.json` and
-runs a short test simulation with diagnostic plots.
+This loads the data, trains the model and writes it to `out/psdm_model.json`.
+With `show_plots: true` it then simulates one year and compares it to the
+input data: mean daily profile, mean power per month, load duration curve and
+one example week, all in kW.
 
 ### Output
 

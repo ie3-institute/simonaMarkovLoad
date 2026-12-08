@@ -1,9 +1,9 @@
 from pathlib import Path
 
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import Normalize
 
 from src.config import CONFIG
 from src.export import export_psdm_json
@@ -13,7 +13,7 @@ from src.markov.transition_counts import build_transition_counts
 from src.markov.transitions import build_transition_matrices
 from src.preprocessing.loader import DATA_DIR, load_timeseries
 
-SIM_DAYS = 10
+SIM_DAYS = 365
 PER_DAY = 96
 
 
@@ -76,61 +76,87 @@ def _simulate_series(
     return pd.DataFrame({"timestamp": ts, "state": states, "x_sim": xs})
 
 
-def _plot_first_25_buckets(counts: np.ndarray, probs: np.ndarray) -> None:
-    buckets = range(25)
-    fig, axes = plt.subplots(
-        5, 5, figsize=(15, 15), sharex=True, sharey=True, layout="constrained"
-    )
-    vmax = float(np.percentile(probs[list(buckets)], 99))
-    norm = Normalize(vmin=0, vmax=vmax)
-
-    for idx, b in enumerate(buckets):
-        ax = axes.flat[idx]
-        if counts[b].sum() == 0:
-            ax.axis("off")
-            continue
-        im = ax.imshow(probs[b], aspect="auto", origin="lower", norm=norm)
-        ax.set_title(f"Bucket {b}", fontsize=8)
-        ax.set_xticks([])
-        ax.set_yticks([])
-
-    for ax in axes.flat[len(buckets) :]:
-        ax.axis("off")
-
-    fig.colorbar(im, ax=axes, shrink=0.6, label="p")
-    fig.suptitle("Transition probabilities - buckets 0-24", fontsize=14)
-    plt.show()
-
-
-def _plot_simulation_diagnostics(
-    df: pd.DataFrame, sim: pd.DataFrame, value_col: str
+def _plot_comparison(
+    df: pd.DataFrame,
+    sim: pd.DataFrame,
+    min_power: float,
+    max_power: float,
+    title: str,
 ) -> None:
-    first_day = sim.iloc[:PER_DAY]
-    plt.figure(figsize=(10, 3))
-    plt.plot(first_day["timestamp"], first_day["x_sim"], marker=".")
-    plt.title("Simulated power - first day")
-    plt.ylabel("normalised load x")
-    plt.tight_layout()
-    plt.show()
+    # Convert the normalised values back to kW
+    real = pd.DataFrame(
+        {
+            "timestamp": df["timestamp"],
+            "source": df["source"],
+            "p": min_power + df["power"] * (max_power - min_power),
+        }
+    )
+    sim["p"] = min_power + sim["x_sim"] * (max_power - min_power)
 
-    plt.figure(figsize=(6, 4))
-    plt.hist(df[value_col], bins=50, alpha=0.6, density=True, label="original")
-    plt.hist(sim["x_sim"], bins=50, alpha=0.6, density=True, label="simulated")
-    plt.title("Original vs simulated load distribution")
-    plt.xlabel("normalised load x")
-    plt.ylabel("density")
-    plt.legend()
-    plt.tight_layout()
-    plt.show()
+    for data in (real, sim):
+        data["hour"] = data["timestamp"].dt.hour + data["timestamp"].dt.minute / 60
+        data["weekend"] = data["timestamp"].dt.day_of_week >= 5
+        data["month"] = data["timestamp"].dt.month
 
-    sim["hour"] = sim["timestamp"].dt.hour
-    fig, ax = plt.subplots(figsize=(10, 4))
-    sim.boxplot(column="x_sim", by="hour", grid=False, ax=ax)
-    fig.suptitle("")
-    ax.set_title("Simulated power by hour of day")
+    datasets = [(real, "original", "C0"), (sim, "simulated", "C1")]
+    fig, axes = plt.subplots(2, 2, figsize=(14, 9), layout="constrained")
+    fig.suptitle(title)
+
+    ax = axes[0, 0]
+    for data, label, color in datasets:
+        profile = data.pivot_table(index="hour", columns="weekend", values="p")
+        for weekend, linestyle, day_type in [
+            (False, "-", "weekday"),
+            (True, "--", "weekend"),
+        ]:
+            if weekend in profile:
+                ax.plot(
+                    profile.index,
+                    profile[weekend],
+                    color=color,
+                    linestyle=linestyle,
+                    label=f"{label}, {day_type}",
+                )
+    ax.set_title("Mean daily profile")
     ax.set_xlabel("hour of day")
-    ax.set_ylabel("normalised load x")
-    plt.tight_layout()
+
+    ax = axes[0, 1]
+    for data, label, color in datasets:
+        monthly = data.groupby("month")["p"].mean()
+        ax.plot(monthly.index, monthly, marker="o", color=color, label=label)
+    ax.set_title("Mean power per month")
+    ax.set_xlabel("month")
+    ax.set_xticks(range(1, 13))
+
+    ax = axes[1, 0]
+    for data, label, color in datasets:
+        values = np.sort(data["p"].to_numpy())[::-1]
+        ax.plot(np.linspace(0, 100, len(values)), values, color=color, label=label)
+    ax.set_title("Load duration curve")
+    ax.set_xlabel("share of time in %")
+
+    # First full week (Monday to Sunday) of the first input file
+    ax = axes[1, 1]
+    first_file = real[real["source"] == real["source"].iloc[0]]
+    first_ts = first_file["timestamp"].iloc[0]
+    start = first_ts.normalize() + pd.Timedelta(days=7 - first_ts.day_of_week)
+    end = start + pd.Timedelta(days=7)
+    for data, label, color in [
+        (first_file, "original", "C0"),
+        (sim, "simulated", "C1"),
+    ]:
+        week = (data["timestamp"] >= start) & (data["timestamp"] < end)
+        ax.plot(
+            data["timestamp"][week], data["p"][week], color=color, label=label, lw=0.8
+        )
+    ax.set_title(f"First full week of {first_file['source'].iloc[0]}")
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%a"))
+
+    for ax in axes.flat:
+        ax.set_ylabel("power in kW")
+        ax.set_ylim(bottom=min(0.0, min_power))
+        ax.legend()
+
     plt.show()
 
 
@@ -177,9 +203,6 @@ def _run_pipeline(data_dir: Path | None, out_path: Path) -> None:
     counts = build_transition_counts(df)
     probs = build_transition_matrices(df, counts=counts)
 
-    if show_plots:
-        _plot_first_25_buckets(counts, probs)
-
     gm_kwargs = {
         "value_col": val_col,
         "n_jobs": int(gmm_config.get("n_jobs", -1)),
@@ -218,17 +241,15 @@ def _run_pipeline(data_dir: Path | None, out_path: Path) -> None:
     except Exception as e:
         print(f"[export] FAILED to write PSDM JSON: {e}")
 
-    periods = SIM_DAYS * PER_DAY
-    sim = _simulate_series(
-        probs,
-        gmms,
-        start_ts=df["timestamp"].min().normalize(),
-        start_state=int(df["state"].iloc[0]),
-        periods=periods,
-    )
-
     if show_plots:
-        _plot_simulation_diagnostics(df, sim, val_col)
+        sim = _simulate_series(
+            probs,
+            gmms,
+            start_ts=df["timestamp"].iloc[0].normalize(),
+            start_state=int(df["state"].iloc[0]),
+            periods=SIM_DAYS * PER_DAY,
+        )
+        _plot_comparison(df, sim, min_power, max_power, out_path.stem)
 
 
 def main() -> None:
