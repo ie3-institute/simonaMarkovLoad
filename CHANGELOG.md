@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
 ### Added
 - `CODEOWNERS` file and dependabot automation [#7](https://github.com/ie3-institute/simonaMarkovLoad/issues/7)
 - Added full Markov-model pipeline [#10](https://github.com/ie3-institute/simonaMarkovLoad/issues/10)
@@ -30,3 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Migrated dependency management, packaging, and CI from Poetry to uv [#129](https://github.com/ie3-institute/simonaMarkovLoad/issues/129)
 - Each input file is scaled to 1000 kWh/a before the global min/max normalisation. `input.normalization: global` keeps the previous behaviour [#182](https://github.com/ie3-institute/simonaMarkovLoad/issues/182)
 - Plots compare one simulated year with the input data instead of showing only the model [#184](https://github.com/ie3-institute/simonaMarkovLoad/issues/184)
+
+[Unreleased]: https://github.com/ie3-institute/simonaMarkovLoad/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/ie3-institute/simonaMarkovLoad/releases/tag/0.1.0
