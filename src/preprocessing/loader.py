@@ -11,6 +11,7 @@ from .scaling import discretize_power, normalize_power
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
 VALUE_REPRESENTATIONS = {"cumulative_energy", "interval_energy", "power"}
+NORMALIZATIONS = {"per_file_energy", "global"}
 
 __all__ = ["load_timeseries", "DATA_DIR"]
 
@@ -62,6 +63,13 @@ def _validate_input_config(cfg_in: dict) -> str:
     if "pools" in cfg_in and not isinstance(cfg_in["pools"], bool):
         raise ValueError("input.pools must be a boolean.")
 
+    if cfg_in.get("normalization", "per_file_energy") not in NORMALIZATIONS:
+        allowed = ", ".join(sorted(NORMALIZATIONS))
+        raise ValueError(
+            f"input.normalization must be one of: {allowed}; "
+            f"got {cfg_in['normalization']!r}."
+        )
+
     return representation
 
 
@@ -87,6 +95,7 @@ def load_timeseries(
 ) -> pd.DataFrame:
     cfg_in = CONFIG["input"]
     representation = _validate_input_config(cfg_in)
+    normalization = cfg_in.get("normalization", "per_file_energy")
 
     input_dir = DATA_DIR if data_dir is None else data_dir
 
@@ -132,6 +141,13 @@ def load_timeseries(
             .reset_index(drop=True)
         )
 
+        # Scale each file to 1000 kWh/a, the annual energy is extrapolated
+        # from the mean power so that gaps don't lower it
+        # 8760 = 365 x 24 all hours of the year
+        if normalize and normalization == "per_file_energy" and not df.empty:
+            annual_energy = float(df["power"].mean()) * 8760
+            df["power"] = df["power"] * (1000 / annual_energy)
+
         if not df.empty:
             power_min = float(df["power"].min())
             power_max = float(df["power"].max())
@@ -155,7 +171,7 @@ def load_timeseries(
     result.attrs["dropped_missing_values"] = dropped_missing_values
 
     # Normalize over the concatenated data so the scale matches the global
-    # min/max exported to PSDM (per-file scaling would mix incompatible scales).
+    # min/max exported to PSDM (per-file min/max would mix incompatible scales).
     if normalize:
         result = normalize_power(result, col="power", eps=eps)
 

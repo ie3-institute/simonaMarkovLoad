@@ -40,7 +40,7 @@ def test_load_timeseries_full(tmp_path, monkeypatch):
     _create_sample_csv(csv_file)
 
     monkeypatch.setattr(loader_module, "DATA_DIR", raw_dir)
-    _configure_input(monkeypatch)
+    _configure_input(monkeypatch, normalization="global")
 
     df = load_timeseries(normalize=True, discretize=True)
 
@@ -87,7 +87,7 @@ def test_load_timeseries_normalizes_globally(tmp_path, monkeypatch):
     _write_csv(raw_dir / "b.csv", [0.0, 0.5, 2.0])
 
     monkeypatch.setattr(loader_module, "DATA_DIR", raw_dir)
-    _configure_input(monkeypatch)
+    _configure_input(monkeypatch, normalization="global")
 
     df = load_timeseries(normalize=True, discretize=True)
 
@@ -96,6 +96,30 @@ def test_load_timeseries_normalizes_globally(tmp_path, monkeypatch):
     # Normalized against global [1.0, 6.0], not per file: the 2.0 kW value
     # maps to 0.2 in both files instead of 1.0 in file A and 0.0 in file B.
     expected_power = pd.Series([0.0, 0.2, 0.2, 1.0], name="power", dtype="float32")
+    pd.testing.assert_series_equal(df["power"], expected_power)
+
+
+def test_load_timeseries_scales_files_per_energy(tmp_path, monkeypatch):
+    """Files with the same shape but different consumption end up identical."""
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+
+    # File A: powers 1.0 and 2.0 kW; file B: powers 2.0 and 4.0 kW.
+    _write_csv(raw_dir / "a.csv", [0.0, 0.25, 0.75])
+    _write_csv(raw_dir / "b.csv", [0.0, 0.5, 1.5])
+
+    monkeypatch.setattr(loader_module, "DATA_DIR", raw_dir)
+    _configure_input(monkeypatch, normalization="per_file_energy")
+
+    df = load_timeseries(normalize=True, discretize=True)
+
+    # After scaling both files have a mean power of 1000 kWh / 8760 h
+    reference_power = 1000 / 8760
+    stats = df.attrs["power_stats"]
+    assert stats["min"] == pytest.approx(2 / 3 * reference_power)
+    assert stats["max"] == pytest.approx(4 / 3 * reference_power)
+
+    expected_power = pd.Series([0.0, 1.0, 0.0, 1.0], name="power", dtype="float32")
     pd.testing.assert_series_equal(df["power"], expected_power)
 
 
@@ -242,6 +266,7 @@ def test_interval_minutes_must_be_positive_when_configured(
         ({"value_representation": "voltage"}, "value_representation must be one"),
         ({"factor": 4.0}, "input.factor is no longer supported"),
         ({"pools": "true"}, "input.pools must be a boolean"),
+        ({"normalization": "minmax"}, "input.normalization must be one of"),
     ],
 )
 def test_load_timeseries_rejects_invalid_or_legacy_config(

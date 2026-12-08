@@ -28,3 +28,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replaced `input.factor` with `input.value_representation` (`cumulative_energy`, `interval_energy`, `power`) and `input.interval_minutes`; the legacy key is rejected with a clear error
 - Moved the data root from `data/raw/` to `data/` and removed `data/processed/`; single-model mode accepts loose CSVs or exactly one subdirectory [#127](https://github.com/ie3-institute/simonaMarkovLoad/issues/127)
 - Migrated dependency management, packaging, and CI from Poetry to uv [#129](https://github.com/ie3-institute/simonaMarkovLoad/issues/129)
+- Each input file is scaled to 1000 kWh/a before the global min/max normalisation. `input.normalization: global` keeps the previous behaviour [#182](https://github.com/ie3-institute/simonaMarkovLoad/issues/182)
