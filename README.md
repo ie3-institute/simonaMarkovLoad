@@ -15,6 +15,7 @@ The trained model is exported in the **PSDM JSON format** (`simonaMarkovLoad:psd
 ## ⚙️ Features
 
 - Semantic handling of cumulative energy, interval energy, and power input values
+- Per-file scaling to **1000 kWh/a**, so households with different consumption contribute on the same scale
 - **Global min/max normalisation** across all input files (`minmax_global`); the kW scale is exported with the model so consumers can de-normalise
 - Discretisation of continuous power values into **10 states** using quadratic thresholds
 - **2,304 temporal buckets** based on month, weekday/weekend flag, and quarter-hour slot
@@ -120,6 +121,7 @@ input:
   interval_minutes: 15      # Required for energy input
   drop_negative_deltas: true # Drop invalid meter resets/corrections
   pools: false               # Train one model per data subdirectory
+  normalization: "per_file_energy" # Or "global" without per-file scaling
 
 model:
   n_states: 10              # Number of load states
@@ -182,7 +184,7 @@ uv run python -m src.main
 
 This will:
 
-1. Load and preprocess raw CSV data (input values → kW, dropping negative cumulative meter deltas, global min/max normalisation, discretisation)
+1. Load and preprocess raw CSV data (input values → kW, dropping negative cumulative meter deltas, per-file scaling to 1000 kWh/a, global min/max normalisation, discretisation)
 2. Assign temporal buckets to each observation
 3. Build Markov transition matrices (2,304 × 10 × 10)
 4. Fit GMMs for each (bucket, state) pair in parallel
@@ -231,7 +233,9 @@ The model is written to `out/psdm_model.json` by default.
 
 ### Normalisation
 
-Instantaneous power values from **all** input files are normalised together using the global minimum and maximum (`minmax_global`). The kW scale (`min_power`, `max_power`) is written to the exported JSON so that consumers such as Simona can map normalised values back to physical power.
+With `input.normalization: per_file_energy` (default), each input file is first scaled to an annual energy of 1000 kWh. The annual energy of a file is extrapolated from its mean power, so gaps in the data don't lower it. The files should still cover (close to) a full year, otherwise the estimate has a seasonal bias. This way, differences in consumption between the households don't end up in the model, only the shape of their load. With `input.normalization: global` the files are not scaled.
+
+Afterwards, instantaneous power values from **all** input files are normalised together using the global minimum and maximum (`minmax_global`). The kW scale (`min_power`, `max_power`) is written to the exported JSON so that consumers such as Simona can map normalised values back to physical power. With per-file scaling, this scale refers to a household with about 1000 kWh/a.
 
 ### Bucketing
 
