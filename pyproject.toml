@@ -1,6 +1,6 @@
 [project]
 name = "simona-markov-load"
-version = "0.1.0"
+version = "0.1.1"
 description = "Synthetic household load profiles for Simona"
 authors = [{ name = "Philipp Schmelter", email = "philipp.schmelter@tu-dortmund.de" }]
 requires-python = ">=3.13"

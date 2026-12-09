@@ -123,6 +123,18 @@ def test_load_timeseries_scales_files_per_energy(tmp_path, monkeypatch):
     pd.testing.assert_series_equal(df["power"], expected_power)
 
 
+def test_per_file_energy_rejects_non_positive_mean(tmp_path, monkeypatch):
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+    _write_csv(raw_dir / "empty_meter.csv", [1.0, 1.0, 1.0])
+
+    monkeypatch.setattr(loader_module, "DATA_DIR", raw_dir)
+    _configure_input(monkeypatch, normalization="per_file_energy")
+
+    with pytest.raises(ValueError, match="empty_meter.csv has no positive mean"):
+        load_timeseries(normalize=True)
+
+
 def test_load_timeseries_uses_explicit_data_dir(tmp_path, monkeypatch):
     first_dir = tmp_path / "first"
     second_dir = tmp_path / "second"
@@ -267,6 +279,7 @@ def test_interval_minutes_must_be_positive_when_configured(
         ({"factor": 4.0}, "input.factor is no longer supported"),
         ({"pools": "true"}, "input.pools must be a boolean"),
         ({"normalization": "minmax"}, "input.normalization must be one of"),
+        ({"interval_minutes": 5}, "input.interval_minutes must be 15"),
     ],
 )
 def test_load_timeseries_rejects_invalid_or_legacy_config(

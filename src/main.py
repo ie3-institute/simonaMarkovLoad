@@ -216,8 +216,10 @@ def _run_pipeline(data_dir: Path | None, out_path: Path) -> None:
     meta = {"records": len(df)}
     if "dropped_negative_deltas" in df.attrs:
         meta["dropped_negative_deltas"] = int(df.attrs["dropped_negative_deltas"])
-    if "ts" in df.columns:
-        meta["time_range"] = {"start": str(df["ts"].min()), "end": str(df["ts"].max())}
+    meta["time_range"] = {
+        "start": df["timestamp"].min().isoformat(),
+        "end": df["timestamp"].max().isoformat(),
+    }
     if "source" in CONFIG.get("data", {}):
         meta["source"] = CONFIG["data"]["source"]
 

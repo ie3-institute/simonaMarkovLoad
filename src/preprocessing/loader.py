@@ -55,6 +55,10 @@ def _validate_input_config(cfg_in: dict) -> str:
             "input.interval_minutes must be a positive number when configured."
         )
 
+    # The buckets are based on quarter hours, other intervals don't work yet
+    if "interval_minutes" in cfg_in and interval_minutes != 15:
+        raise ValueError("input.interval_minutes must be 15.")
+
     if "drop_negative_deltas" in cfg_in and not isinstance(
         cfg_in["drop_negative_deltas"], bool
     ):
@@ -146,6 +150,11 @@ def load_timeseries(
         # 8760 = 365 x 24 all hours of the year
         if normalize and normalization == "per_file_energy" and not df.empty:
             annual_energy = float(df["power"].mean()) * 8760
+            if annual_energy <= 0:
+                raise ValueError(
+                    f"{path.name} has no positive mean power and can't be scaled "
+                    "to 1000 kWh/a. Use input.normalization: global instead."
+                )
             df["power"] = df["power"] * (1000 / annual_energy)
 
         if not df.empty:

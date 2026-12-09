@@ -2,12 +2,20 @@
 
 import json
 import time
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from src.config import CONFIG
+
+
+def _package_version() -> str:
+    try:
+        return version("simona-markov-load")
+    except PackageNotFoundError:
+        return "unknown"
 
 
 def gmms_to_json(
@@ -104,7 +112,7 @@ def build_psdm_payload_from_models(
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "generator": {
             "name": "simonaMarkovLoad",
-            "version": "git:unknown",
+            "version": _package_version(),
             "config": {"n_states": n_states},
         },
         "time_model": {

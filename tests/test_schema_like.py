@@ -1,4 +1,5 @@
 import json
+from importlib.metadata import version
 
 import numpy as np
 import pytest
@@ -117,7 +118,7 @@ def test_schema_value_constraints(small_df, tiny_models):
 
     assert payload["schema"] == "simonaMarkovLoad:psdm:1.0"
     assert payload["generator"]["name"] == "simonaMarkovLoad"
-    assert payload["generator"]["version"] == "git:unknown"
+    assert payload["generator"]["version"] == version("simona-markov-load")
 
     assert payload["time_model"]["bucket_count"] == 2304
     assert payload["time_model"]["sampling_interval_minutes"] == 15

@@ -1,5 +1,6 @@
 import json
 import tempfile
+from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +30,7 @@ def test_export_payload_from_models(small_df, tiny_models):
 
     generator = payload["generator"]
     assert generator["name"] == "simonaMarkovLoad"
-    assert generator["version"] == "git:unknown"
+    assert generator["version"] == version("simona-markov-load")
     assert "config" in generator
 
     n_states = CONFIG["model"]["n_states"]

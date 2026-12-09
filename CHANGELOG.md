@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
+### Fixed
+- Exported models contain the package version instead of `git:unknown`
+- `training_data.time_range` is now written to the exported JSON
+- `input.interval_minutes` other than 15 is rejected, since the buckets are based on quarter hours
+- Files without positive mean power raise a clear error with `input.normalization: per_file_energy` instead of producing invalid values
+
 ## [0.1.0] - 2026-12-08
 
 ### Added
@@ -33,5 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each input file is scaled to 1000 kWh/a before the global min/max normalisation. `input.normalization: global` keeps the previous behaviour [#182](https://github.com/ie3-institute/simonaMarkovLoad/issues/182)
 - Plots compare one simulated year with the input data instead of showing only the model [#184](https://github.com/ie3-institute/simonaMarkovLoad/issues/184)
 
-[Unreleased]: https://github.com/ie3-institute/simonaMarkovLoad/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/ie3-institute/simonaMarkovLoad/compare/0.1.1...HEAD
+[0.1.1]: https://github.com/ie3-institute/simonaMarkovLoad/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/ie3-institute/simonaMarkovLoad/releases/tag/0.1.0
